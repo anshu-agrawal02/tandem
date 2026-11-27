@@ -24,19 +24,20 @@ app.get('/api/v1/health', (req, res) => {
   });
 });
 
+app.use('/api/v1/auth', require('./modules/auth/auth.routes'));
+
 app.use((req, res) => {
   res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Route not found' } });
 });
 
-// eslint-disable-next-line no-unused-vars
 app.use((err, req, res, next) => {
   req.log?.error(err);
   res.status(err.status || 500).json({
     error: {
       code: err.code || 'INTERNAL_ERROR',
       message: err.status ? err.message : 'Something went wrong',
+      ...(err.details && { details: err.details }),
     },
   });
 });
-
 module.exports = app;
