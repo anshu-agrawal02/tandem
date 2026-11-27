@@ -42,6 +42,31 @@ async function register({ name, email, password }) {
     throw err;
   }
 }
+async function refresh(rawToken) {
+  if (!rawToken) throw new AppError(401, 'NO_REFRESH_TOKEN', 'Not authenticated');
 
-module.exports = { register, toPublic, login , issueSession };
+  const tokenHash = hashToken(rawToken);
+  const consumed = await repo.consumeRefreshToken(tokenHash);
+
+  if (!consumed) {
+    // Not valid. Was it a token we already used? That means it was replayed.
+    const existing = await repo.findRefreshTokenByHash(tokenHash);
+    if (existing && existing.revokedAt) {
+      await repo.revokeFamily(existing.familyId); // reuse detected: kill the session
+    }
+    throw new AppError(401, 'INVALID_REFRESH_TOKEN', 'Session expired, please log in again');
+  }
+
+  const user = await repo.findUserById(consumed.userId);
+  if (!user) throw new AppError(401, 'INVALID_REFRESH_TOKEN', 'Session expired, please log in again');
+
+  return issueSession(user, consumed.familyId); // same family, new token
+}
+
+async function logout(rawToken) {
+  if (!rawToken) return;
+  const existing = await repo.findRefreshTokenByHash(hashToken(rawToken));
+  if (existing) await repo.revokeFamily(existing.familyId);
+}
+module.exports = { register, toPublic, login , issueSession, logout , refresh  };
 

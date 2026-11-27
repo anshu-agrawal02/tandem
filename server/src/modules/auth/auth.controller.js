@@ -20,3 +20,15 @@ exports.register = async (req, res) => {
   const user = await service.register(req.body);
   res.status(201).json({ data: { user } });
 };
+exports.refresh = async (req, res) => {
+  const { user, accessToken, refreshToken } = await service.refresh(req.cookies.refresh_token);
+  res.cookie('refresh_token', refreshToken, cookieOptions);
+  res.json({ data: { user, accessToken } });
+};
+
+exports.logout = async (req, res) => {
+  await service.logout(req.cookies.refresh_token);
+  const { maxAge, ...clearOptions } = cookieOptions;
+  res.clearCookie('refresh_token', clearOptions);
+  res.status(204).end();
+};
