@@ -7,6 +7,9 @@ const schema = z.object({
   MONGO_URI: z.string().min(1),
   REDIS_URL: z.string().min(1),
   CLIENT_ORIGIN: z.string().url(),
+  JWT_ACCESS_SECRET: z.string().min(32),
+  JWT_ACCESS_TTL: z.string().default('15m'),
+  REFRESH_TTL_DAYS: z.coerce.number().default(7),
 });
 
 const parsed = schema.safeParse(process.env);

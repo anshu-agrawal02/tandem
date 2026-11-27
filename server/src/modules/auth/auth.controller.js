@@ -1,6 +1,21 @@
 // auth.controller.js
 const service = require('./auth.service');
+const env = require('../../config/env');
 
+const isProd = env.NODE_ENV === 'production';
+const cookieOptions = {
+  httpOnly: true,
+  secure: isProd,
+  sameSite: isProd ? 'none' : 'lax', // prod frontend and API are on different domains
+  path: '/api/v1/auth',              // browser only sends it to auth routes
+  maxAge: env.REFRESH_TTL_DAYS * 24 * 60 * 60 * 1000,
+};
+
+exports.login = async (req, res) => {
+  const { user, accessToken, refreshToken } = await service.login(req.body);
+  res.cookie('refresh_token', refreshToken, cookieOptions);
+  res.json({ data: { user, accessToken } });
+};
 exports.register = async (req, res) => {
   const user = await service.register(req.body);
   res.status(201).json({ data: { user } });
