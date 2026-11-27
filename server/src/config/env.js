@@ -1,0 +1,17 @@
+require('dotenv').config();
+const { z } = require('zod');
+
+const schema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  PORT: z.coerce.number().default(4000),
+  MONGO_URI: z.string().min(1),
+  REDIS_URL: z.string().min(1),
+  CLIENT_ORIGIN: z.string().url(),
+});
+
+const parsed = schema.safeParse(process.env);
+if (!parsed.success) {
+  console.error('Invalid environment:', parsed.error.flatten().fieldErrors);
+  process.exit(1);
+}
+module.exports = parsed.data;
