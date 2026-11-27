@@ -26,9 +26,13 @@ exports.refresh = async (req, res) => {
   res.json({ data: { user, accessToken } });
 };
 
+
 exports.logout = async (req, res) => {
   await service.logout(req.cookies.refresh_token);
   const { maxAge, ...clearOptions } = cookieOptions;
   res.clearCookie('refresh_token', clearOptions);
   res.status(204).end();
+};
+exports.me = async (req, res) => {
+  res.json({ data: { user: await service.getMe(req.user.id) } });
 };

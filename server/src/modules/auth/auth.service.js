@@ -68,5 +68,10 @@ async function logout(rawToken) {
   const existing = await repo.findRefreshTokenByHash(hashToken(rawToken));
   if (existing) await repo.revokeFamily(existing.familyId);
 }
-module.exports = { register, toPublic, login , issueSession, logout , refresh  };
+async function getMe(userId) {
+  const user = await repo.findUserById(userId);
+  if (!user) throw new AppError(401, 'UNAUTHENTICATED', 'User no longer exists');
+  return toPublic(user);
+}
+module.exports = { register, toPublic, login , issueSession, logout , refresh , getMe };
 
