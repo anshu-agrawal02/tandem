@@ -7,4 +7,13 @@ const createBoardSchema = z
   })
   .strict();
 
-module.exports = { createBoardSchema };
+const inviteSchema = z
+  .object({
+    email: z.string().trim().toLowerCase().email(),
+    role: z.enum(['editor', 'viewer']),
+  })
+  .strict();
+
+const changeRoleSchema = z.object({ role: z.enum(['editor', 'viewer']) }).strict();
+
+module.exports = { createBoardSchema, inviteSchema, changeRoleSchema };  

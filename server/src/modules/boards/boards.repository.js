@@ -8,3 +8,17 @@ exports.findBoardsByIds = (ids) => Board.find({ _id: { $in: ids } }).sort({ upda
 exports.createMembership = (data) => BoardMember.create(data);
 exports.findMembership = (boardId, userId) => BoardMember.findOne({ boardId, userId });
 exports.findMembershipsByUser = (userId) => BoardMember.find({ userId });
+exports.listMembers = (boardId) =>
+  BoardMember.find({ boardId }).populate('userId', 'name email').sort({ invitedAt: 1 });
+
+// `role: { $ne: 'owner' }` is in the query itself, so the owner can never be
+// changed or removed, even by two requests racing each other
+exports.updateMemberRole = (boardId, userId, role) =>
+  BoardMember.findOneAndUpdate(
+    { boardId, userId, role: { $ne: 'owner' } },
+    { $set: { role } },
+    { new: true }
+  );
+
+exports.deleteMembership = (boardId, userId) =>
+  BoardMember.findOneAndDelete({ boardId, userId, role: { $ne: 'owner' } });
