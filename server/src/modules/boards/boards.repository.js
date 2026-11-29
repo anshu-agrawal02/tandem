@@ -22,3 +22,8 @@ exports.updateMemberRole = (boardId, userId, role) =>
 
 exports.deleteMembership = (boardId, userId) =>
   BoardMember.findOneAndDelete({ boardId, userId, role: { $ne: 'owner' } });
+
+exports.updateBoard = (id, fields) =>
+  Board.findByIdAndUpdate(id, { $set: fields }, { new: true });
+
+exports.deleteMembershipsByBoard = (boardId) => BoardMember.deleteMany({ boardId });
