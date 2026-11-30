@@ -1,6 +1,8 @@
 const AppError = require('../../utils/AppError');
 const repo = require('./boards.repository');
 const authorize = require('./authorize');
+const columnsService = require('../columns/columns.service');
+const columnsRepo = require('../columns/columns.repository');
 
 const toPublic = (b) => ({
   id: b._id,
@@ -33,7 +35,8 @@ async function getBoard(userId, boardId) {
   const membership = await authorize(userId, boardId, 'board:view');
   const board = await repo.findBoardById(boardId);
   if (!board) throw new AppError(404, 'BOARD_NOT_FOUND', 'Board not found');
-  return { ...toPublic(board), role: membership.role };
+  const columns = await columnsService.listForBoard(boardId);
+return { ...toPublic(board), role: membership.role, columns };
 }
 
 async function updateBoard(userId, boardId, fields) {
@@ -45,11 +48,10 @@ async function updateBoard(userId, boardId, fields) {
 
 async function deleteBoard(userId, boardId) {
   await authorize(userId, boardId, 'board:delete');
-  // Board first, so it disappears for everyone immediately. If a later step fails
-  // we are left with unreachable leftovers, never a half-visible board.
   await repo.deleteBoard(boardId);
   await repo.deleteMembershipsByBoard(boardId);
-  // TODO: when columns, cards and activity exist, delete them here too
+  await columnsRepo.deleteByBoard(boardId);
+  // TODO: when cards and activity exist, delete them here too
 }
 
 module.exports = { createBoard, listBoards, getBoard, updateBoard, deleteBoard };
