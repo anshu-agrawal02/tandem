@@ -1,10 +1,12 @@
 const mongoose = require('mongoose');
 const AppError = require('../../utils/AppError');
 const { keyBetween } = require('../../utils/fractionalIndex');
+const withPositionRetry = require('../../utils/withPositionRetry');
 const authorize = require('../boards/authorize');
+const cardsRepo = require('../cards/cards.repository');
+const cardsService = require('../cards/cards.service');
 const repo = require('./columns.repository');
 
-const MAX_ATTEMPTS = 5;
 const notFound = () => new AppError(404, 'COLUMN_NOT_FOUND', 'Column not found');
 const toPublic = (c) => ({ id: c._id, boardId: c.boardId, title: c.title, position: c.position });
 
@@ -13,19 +15,6 @@ async function loadColumn(columnId) {
   const column = await repo.findById(columnId);
   if (!column) throw notFound();
   return column;
-}
-
-// Two requests can pick the same slot at the same moment. The unique index rejects
-// the second one, so we recompute from fresh data and try again.
-async function withPositionRetry(fn) {
-  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
-    try {
-      return await fn();
-    } catch (err) {
-      if (err.code !== 11000) throw err;
-    }
-  }
-  throw new AppError(409, 'POSITION_CONFLICT', 'The board changed while saving, please try again');
 }
 
 // No authorization here: callers have already checked access to the board
@@ -70,11 +59,31 @@ async function updateColumn(userId, columnId, { title, afterId }) {
   });
 }
 
-async function deleteColumn(userId, columnId) {
+async function loadTargetColumn(column, moveTo) {
+  const target = moveTo && mongoose.isValidObjectId(moveTo) ? await repo.findById(moveTo) : null;
+  if (!target || String(target.boardId) !== String(column.boardId) || target._id.equals(column._id)) {
+    throw new AppError(400, 'INVALID_TARGET_COLUMN', 'moveTo must be another column on this board');
+  }
+  return target;
+}
+
+async function deleteColumn(userId, columnId, { cards, moveTo } = {}) {
   const column = await loadColumn(columnId);
   await authorize(userId, column.boardId, 'column:write');
+
+  const cardCount = await cardsRepo.countByColumn(column._id);
+  if (cardCount > 0) {
+    if (!cards) {
+      throw new AppError(409, 'COLUMN_NOT_EMPTY', 'This column still has cards. Choose to move or delete them.', { cardCount });
+    }
+    if (cards === 'move') {
+      const target = await loadTargetColumn(column, moveTo); // validate before changing anything
+      await cardsService.moveAllToColumn(column.boardId, column._id, target._id);
+    } else {
+      await cardsRepo.deleteByColumn(column._id);
+    }
+  }
   await repo.delete(column._id);
-  // Step 10: if the column has cards, require ?cards=delete or ?cards=move (FR-16)
 }
 
 module.exports = { listForBoard, createColumn, updateColumn, deleteColumn };

@@ -29,6 +29,8 @@ app.get('/api/v1/health', (req, res) => {
 app.use('/api/v1/auth', require('./modules/auth/auth.routes'));
 app.use('/api/v1/boards', require('./modules/boards/boards.routes'));
 app.use('/api/v1/columns', require('./modules/columns/columns.routes'));
+app.use('/api/v1/cards', require('./modules/cards/cards.routes'));
+
 app.use((req, res) => {
   res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Route not found' } });
 });

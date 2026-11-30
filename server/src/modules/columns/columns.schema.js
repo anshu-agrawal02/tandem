@@ -11,4 +11,15 @@ const updateColumnSchema = z
   .strict()
   .refine((v) => Object.keys(v).length > 0, { message: 'Provide title or afterId' });
 
-module.exports = { createColumnSchema, updateColumnSchema };
+const deleteColumnQuerySchema = z
+  .object({
+    cards: z.enum(['delete', 'move']).optional(),
+    moveTo: objectId.optional(),
+  })
+  .strict()
+  .refine((v) => v.cards !== 'move' || v.moveTo, { message: 'moveTo is required when cards=move' })
+  .refine((v) => v.cards === 'move' || v.moveTo === undefined, {
+    message: 'moveTo is only allowed with cards=move',
+  });
+
+module.exports = { createColumnSchema, updateColumnSchema, deleteColumnQuerySchema };

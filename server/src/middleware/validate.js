@@ -1,16 +1,25 @@
 const AppError = require('../utils/AppError');
 
-const validate = (schema) => (req, res, next) => {
-  const result = schema.safeParse(req.body);
+function parseOrThrow(schema, data) {
+  const result = schema.safeParse(data);
   if (!result.success) {
     const details = result.error.issues.map((i) => ({
       field: i.path.join('.'),
       message: i.message,
     }));
-    return next(new AppError(400, 'VALIDATION_ERROR', 'Invalid request data', details));
+    throw new AppError(400, 'VALIDATION_ERROR', 'Invalid request data', details);
   }
-  req.body = result.data; // cleaned data only
-  next();
+  return result.data;
+}
+
+const validate = (schema) => (req, res, next) => {
+  try {
+    req.body = parseOrThrow(schema, req.body); // cleaned data only
+    next();
+  } catch (err) {
+    next(err);
+  }
 };
 
 module.exports = validate;
+module.exports.parseOrThrow = parseOrThrow;

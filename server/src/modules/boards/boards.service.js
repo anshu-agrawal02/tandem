@@ -3,6 +3,8 @@ const repo = require('./boards.repository');
 const authorize = require('./authorize');
 const columnsService = require('../columns/columns.service');
 const columnsRepo = require('../columns/columns.repository');
+const cardsService = require('../cards/cards.service');
+const cardsRepo = require('../cards/cards.repository');
 
 const toPublic = (b) => ({
   id: b._id,
@@ -36,7 +38,8 @@ async function getBoard(userId, boardId) {
   const board = await repo.findBoardById(boardId);
   if (!board) throw new AppError(404, 'BOARD_NOT_FOUND', 'Board not found');
   const columns = await columnsService.listForBoard(boardId);
-return { ...toPublic(board), role: membership.role, columns };
+  const cards = await cardsService.listForBoard(boardId);
+  return { ...toPublic(board), role: membership.role, columns, cards };
 }
 
 async function updateBoard(userId, boardId, fields) {
@@ -51,6 +54,7 @@ async function deleteBoard(userId, boardId) {
   await repo.deleteBoard(boardId);
   await repo.deleteMembershipsByBoard(boardId);
   await columnsRepo.deleteByBoard(boardId);
+  await cardsRepo.deleteByBoard(boardId);
   // TODO: when cards and activity exist, delete them here too
 }
 
