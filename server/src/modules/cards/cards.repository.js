@@ -44,3 +44,11 @@ exports.findNextInColumn = (boardId, columnId, afterPosition, excludeId) =>
     position: { $gt: afterPosition },
     _id: { $ne: excludeId },
   }).sort({ position: 1 });
+
+// Rewrite positions only. No version bump, because the card's content did not change.
+exports.setPositions = (updates) =>
+  Card.bulkWrite(
+    updates.map((u) => ({
+      updateOne: { filter: { _id: u.id }, update: { $set: { position: u.to } } },
+    }))
+  );

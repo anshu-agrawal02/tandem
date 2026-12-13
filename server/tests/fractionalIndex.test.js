@@ -1,4 +1,5 @@
-const { keyBetween } = require('../src/utils/fractionalIndex');
+const { keyBetween, isValidKey, evenlySpacedKeys } = require('../src/utils/fractionalIndex');
+
 
 // small deterministic random generator, so the test is never flaky
 function rng(seed) {
@@ -51,5 +52,29 @@ describe('keyBetween', () => {
     expect(() => keyBetween('b', 'a')).toThrow();
     expect(() => keyBetween('V', 'V')).toThrow();
     expect(() => keyBetween('a0', null)).toThrow();
+  });
+});
+
+describe('evenlySpacedKeys', () => {
+  it.each([0, 1, 2, 3, 10, 61, 62, 100, 1000])(
+    'gives %i valid, ascending keys with room between them',
+    (n) => {
+      const keys = evenlySpacedKeys(n);
+      expect(keys).toHaveLength(n);
+      expect(keys.every(isValidKey)).toBe(true);
+      expect(strictlyAscending(keys)).toBe(true);
+      if (n > 0) {
+        expect(keyBetween(null, keys[0]) < keys[0]).toBe(true);
+        expect(keyBetween(keys[n - 1], null) > keys[n - 1]).toBe(true);
+      }
+      for (let i = 1; i < n; i++) {
+        const k = keyBetween(keys[i - 1], keys[i]);
+        expect(k > keys[i - 1] && k < keys[i]).toBe(true);
+      }
+    }
+  );
+
+  it('keeps keys short', () => {
+    expect(Math.max(...evenlySpacedKeys(1000).map((k) => k.length))).toBeLessThanOrEqual(3);
   });
 });

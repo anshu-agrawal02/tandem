@@ -38,4 +38,23 @@ function keyBetween(a = null, b = null) {
   return midpoint(a ?? '', b);
 }
 
-module.exports = { keyBetween, isValidKey };
+function encode(num, width) {
+  let s = '';
+  for (let i = 0; i < width; i++) {
+    s = DIGITS[num % BASE] + s;
+    num = Math.floor(num / BASE);
+  }
+  return s;
+}
+
+// n evenly spaced keys with room to insert between any two of them. Used to rebalance.
+// step is a multiple of 62 and we add 1, so no key ever ends in '0'.
+function evenlySpacedKeys(n) {
+  if (n === 0) return [];
+  let width = 2;
+  while (BASE ** (width - 1) <= n + 1) width++;
+  const step = Math.floor(BASE ** (width - 1) / (n + 1)) * BASE;
+  return Array.from({ length: n }, (_, i) => encode((i + 1) * step + 1, width));
+}
+
+module.exports = { keyBetween, isValidKey, evenlySpacedKeys };

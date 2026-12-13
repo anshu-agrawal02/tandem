@@ -1,6 +1,6 @@
 const mongoose = require('mongoose');
 const AppError = require('../../utils/AppError');
-const { keyBetween } = require('../../utils/fractionalIndex');
+const { keyBetween, evenlySpacedKeys } = require('../../utils/fractionalIndex');
 const withPositionRetry = require('../../utils/withPositionRetry');
 const authorize = require('../boards/authorize');
 const boardsRepo = require('../boards/boards.repository');
@@ -59,23 +59,61 @@ async function throwConflict(cardId) {
   });
 }
 
+const MAX_KEY_LENGTH = 24;
+
+async function rebalanceColumn(boardId, columnId) {
+  const cards = await repo.listByColumn(boardId, columnId);
+  const keys = evenlySpacedKeys(cards.length);
+  const inUse = new Set(cards.map((c) => c.position));
+  let pending = cards
+    .map((c, i) => ({ id: c._id, from: c.position, to: keys[i] }))
+    .filter((p) => p.from !== p.to);
+
+  while (pending.length > 0) {
+    // A card can take its new key once nobody is still holding it.
+    // Both lists are ascending, so these dependencies are chains, never cycles.
+    const ready = pending.filter((p) => !inUse.has(p.to));
+    if (ready.length === 0) throw new Error('Rebalance cannot make progress');
+    await repo.setPositions(ready);
+    ready.forEach((p) => {
+      inUse.delete(p.from);
+      inUse.add(p.to);
+    });
+    const doneIds = new Set(ready.map((p) => String(p.id)));
+    pending = pending.filter((p) => !doneIds.has(String(p.id)));
+  }
+}
+
+// After a create or move: if the new key is getting long, rebalance the column,
+// then return the card as it is now. A failed rebalance never fails the request.
+async function afterWrite(card) {
+  if (card.position.length <= MAX_KEY_LENGTH) return toPublic(card);
+  try {
+    await rebalanceColumn(card.boardId, card.columnId);
+    return toPublic((await repo.findById(card._id)) ?? card);
+  } catch (err) {
+    console.error('Rebalance failed, it will be retried on a later write:', err.message);
+    return toPublic(card);
+  }
+}
+
 async function createCard(userId, columnId, input) {
   const column = await loadColumn(columnId);
   await authorize(userId, column.boardId, 'card:write');
   if (input.assigneeId) await assertAssignee(column.boardId, input.assigneeId);
 
-  return withPositionRetry(async () => {
+  const created = await withPositionRetry(async () => {
     const last = await repo.findLastInColumn(column.boardId, column._id);
     const position = keyBetween(last ? last.position : null, null); // append at the end
-    const card = await repo.create({
+    return repo.create({
       ...input,
       boardId: column.boardId,
       columnId: column._id,
       position,
       createdBy: userId,
     });
-    return toPublic(card);
   });
+  return afterWrite(created);
 }
 
 async function updateCard(userId, cardId, { version, ...fields }) {
@@ -138,14 +176,17 @@ async function moveCard(userId, cardId, { version, columnId, afterId }) {
     throw new AppError(400, 'INVALID_TARGET_COLUMN', 'columnId must be a column on this board');
   }
 
-  return withPositionRetry(async () => {
+  const moved = await withPositionRetry(async () => {
     const position = await positionAfter(card, target._id, afterId);
     const updated = await repo.updateWithVersion(card._id, version, {
       columnId: target._id,
       position,
     });
     if (!updated) await throwConflict(card._id);
-    return toPublic(updated);
+    return updated;
   });
+  return afterWrite(moved);
 }
-module.exports = { listForBoard, createCard, updateCard, moveCard, deleteCard, moveAllToColumn };
+module.exports = {
+  listForBoard, createCard, updateCard, moveCard, deleteCard, moveAllToColumn, rebalanceColumn,
+};
