@@ -12,3 +12,8 @@ exports.remove = async (req, res) => {
   await service.deleteCard(req.user.id, req.params.id);
   res.status(204).end();
 };
+
+exports.move = async (req, res) => {
+  const card = await service.moveCard(req.user.id, req.params.id, req.body);
+  res.json({ data: { card } });
+};

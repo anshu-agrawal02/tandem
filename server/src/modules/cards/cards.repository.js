@@ -32,3 +32,15 @@ exports.relocate = (columnId, updates) =>
       },
     }))
   );
+// First card in a column, ignoring the card being moved
+exports.findFirstInColumn = (boardId, columnId, excludeId) =>
+  Card.findOne({ boardId, columnId, _id: { $ne: excludeId } }).sort({ position: 1 });
+
+// The card right after a given position, ignoring the card being moved
+exports.findNextInColumn = (boardId, columnId, afterPosition, excludeId) =>
+  Card.findOne({
+    boardId,
+    columnId,
+    position: { $gt: afterPosition },
+    _id: { $ne: excludeId },
+  }).sort({ position: 1 });

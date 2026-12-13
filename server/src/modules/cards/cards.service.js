@@ -51,6 +51,14 @@ async function listForBoard(boardId) {
   return (await repo.listByBoard(boardId)).map(toPublic);
 }
 
+async function throwConflict(cardId) {
+  const latest = await repo.findById(cardId);
+  if (!latest) throw cardNotFound(); // deleted in the meantime
+  throw new AppError(409, 'VERSION_CONFLICT', 'This card was changed by someone else', {
+    card: toPublic(latest),
+  });
+}
+
 async function createCard(userId, columnId, input) {
   const column = await loadColumn(columnId);
   await authorize(userId, column.boardId, 'card:write');
@@ -76,14 +84,7 @@ async function updateCard(userId, cardId, { version, ...fields }) {
   if (fields.assigneeId) await assertAssignee(card.boardId, fields.assigneeId);
 
   const updated = await repo.updateWithVersion(card._id, version, fields);
-  if (!updated) {
-    // Nothing matched: either someone edited first, or the card was just deleted
-    const latest = await repo.findById(card._id);
-    if (!latest) throw cardNotFound();
-    throw new AppError(409, 'VERSION_CONFLICT', 'This card was changed by someone else', {
-      card: toPublic(latest),
-    });
-  }
+  if (!updated) await throwConflict(card._id);
   return toPublic(updated);
 }
 
@@ -113,4 +114,38 @@ async function moveAllToColumn(boardId, fromColumnId, toColumnId) {
   }
 }
 
-module.exports = { listForBoard, createCard, updateCard, deleteCard, moveAllToColumn };
+async function positionAfter(card, columnId, afterId) {
+  let prev = null;
+  let next;
+  if (afterId === null) {
+    next = await repo.findFirstInColumn(card.boardId, columnId, card._id);
+  } else {
+    prev = await repo.findById(afterId);
+    if (!prev || String(prev.columnId) !== String(columnId) || prev._id.equals(card._id)) {
+      throw new AppError(400, 'INVALID_AFTER_CARD', 'afterId must be another card in the target column');
+    }
+    next = await repo.findNextInColumn(card.boardId, columnId, prev.position, card._id);
+  }
+  return keyBetween(prev ? prev.position : null, next ? next.position : null);
+}
+
+async function moveCard(userId, cardId, { version, columnId, afterId }) {
+  const card = await loadCard(cardId);
+  await authorize(userId, card.boardId, 'card:write');
+
+  const target = await columnsRepo.findById(columnId);
+  if (!target || String(target.boardId) !== String(card.boardId)) {
+    throw new AppError(400, 'INVALID_TARGET_COLUMN', 'columnId must be a column on this board');
+  }
+
+  return withPositionRetry(async () => {
+    const position = await positionAfter(card, target._id, afterId);
+    const updated = await repo.updateWithVersion(card._id, version, {
+      columnId: target._id,
+      position,
+    });
+    if (!updated) await throwConflict(card._id);
+    return toPublic(updated);
+  });
+}
+module.exports = { listForBoard, createCard, updateCard, moveCard, deleteCard, moveAllToColumn };

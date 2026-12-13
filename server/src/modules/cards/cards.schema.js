@@ -31,4 +31,12 @@ const updateCardSchema = z
   .strict()
   .refine((v) => Object.keys(v).length > 1, { message: 'Provide at least one field to change' });
 
-module.exports = { createCardSchema, updateCardSchema };
+const moveCardSchema = z
+  .object({
+    version: z.number().int().min(1),
+    columnId: objectId,
+    afterId: objectId.nullable(),
+  })
+  .strict();
+
+module.exports = { createCardSchema, updateCardSchema, moveCardSchema };
