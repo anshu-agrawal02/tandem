@@ -5,6 +5,7 @@ const columnsService = require('../columns/columns.service');
 const columnsRepo = require('../columns/columns.repository');
 const cardsService = require('../cards/cards.service');
 const cardsRepo = require('../cards/cards.repository');
+const commentsRepo = require('../comments/comments.repository');
 
 const toPublic = (b) => ({
   id: b._id,
@@ -55,7 +56,8 @@ async function deleteBoard(userId, boardId) {
   await repo.deleteMembershipsByBoard(boardId);
   await columnsRepo.deleteByBoard(boardId);
   await cardsRepo.deleteByBoard(boardId);
-  // TODO: when cards and activity exist, delete them here too
+  await commentsRepo.deleteByBoard(boardId);
+  // TODO: when activity exists, delete it here too
 }
 
 module.exports = { createBoard, listBoards, getBoard, updateBoard, deleteBoard };

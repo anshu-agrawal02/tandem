@@ -80,7 +80,7 @@ async function deleteColumn(userId, columnId, { cards, moveTo } = {}) {
       const target = await loadTargetColumn(column, moveTo); // validate before changing anything
       await cardsService.moveAllToColumn(column.boardId, column._id, target._id);
     } else {
-      await cardsRepo.deleteByColumn(column._id);
+      await cardsService.deleteAllInColumn(column.boardId, column._id);
     }
   }
   await repo.delete(column._id);

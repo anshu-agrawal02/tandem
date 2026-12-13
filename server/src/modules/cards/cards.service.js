@@ -6,6 +6,7 @@ const authorize = require('../boards/authorize');
 const boardsRepo = require('../boards/boards.repository');
 const columnsRepo = require('../columns/columns.repository');
 const repo = require('./cards.repository');
+const commentsRepo = require('../comments/comments.repository');
 
 const toPublic = (c) => ({
   id: c._id,
@@ -130,6 +131,13 @@ async function deleteCard(userId, cardId) {
   const card = await loadCard(cardId);
   await authorize(userId, card.boardId, 'card:write');
   await repo.delete(card._id);
+  await commentsRepo.deleteByCard(card._id);
+}
+// Used when a column is deleted with ?cards=delete
+async function deleteAllInColumn(boardId, columnId) {
+  const cards = await repo.listByColumn(boardId, columnId);
+  await commentsRepo.deleteByCardIds(cards.map((c) => c._id));
+  await repo.deleteByColumn(columnId);
 }
 
 // Used when a column is deleted with ?cards=move. Keeps the cards' relative order
@@ -188,5 +196,6 @@ async function moveCard(userId, cardId, { version, columnId, afterId }) {
   return afterWrite(moved);
 }
 module.exports = {
-  listForBoard, createCard, updateCard, moveCard, deleteCard, moveAllToColumn, rebalanceColumn,
+  listForBoard, loadCard, createCard, updateCard, moveCard, deleteCard,
+  deleteAllInColumn, moveAllToColumn, rebalanceColumn,
 };
